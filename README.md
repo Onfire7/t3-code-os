@@ -27,18 +27,24 @@ updates the Provider CLIs where they are installed
 
 | Path         | Holds                                                     |
 | ------------ | --------------------------------------------------------- |
-| `/home/dev`  | T3 state, Provider Logins, T3 Connect link, caches        |
+| `/home/dev`  | T3 state, Provider Logins, Account Link and its tunnel    |
 | `/workspace` | projects; a Space folder on Maître, group-writable        |
 
 ## First-time setup
 
-1. **Pair.** Copy the pairing link from the Service's Logs (`/pair#token=…`),
-   swapping its address for the Service's `.local` or `ts.net` name. Later
-   devices: run `t3 pair` in T3's terminal on a paired device.
-2. **Provider Login.** In T3's terminal: `claude`, then `/login`; and
-   `codex login --device-auth`.
-3. **Account Link (optional).** In T3's terminal: `t3 connect --headless`,
-   approve the code, then restart the Service.
+Run these in a Terminal on the Service, from the Console. T3 Code no longer
+prints a pairing link in the Logs.
+
+1. **Account Link.** `t3 connect link --headless`: accept the relay client
+   (`cloudflared`) download, approve the code at accounts.t3.codes, then
+   restart the Service. On start T3 links the environment and runs its tunnel;
+   it then shows up in the desktop app and app.t3.codes wherever you are
+   signed in to T3. `t3 connect status` checks it from inside.
+2. **Or pair without an account.** `t3 pair`, then open its link with the
+   Service's `.local` or `ts.net` name in place of its 10.90.x.x address,
+   keeping everything from `/pair` on.
+3. **Provider Login.** `claude`, then `/login`; and `codex login --device-auth`.
+   T3 Code's own terminal works as well once a device is connected.
 
 ## Releasing
 

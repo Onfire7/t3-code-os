@@ -28,9 +28,18 @@ install_t3() {
   rm -f "$script"
 }
 
-# The version the installer last linked as ~/.local/bin/t3.
+# The version the installer last pointed ~/.local/bin/t3 at: a launcher
+# script (`exec '<versions>/<v>/t3' "$@"`), or a symlink from older installers.
 linked_version() {
-  basename "$(dirname "$(readlink -f "$HOME/.local/bin/t3")")"
+  local launcher="$HOME/.local/bin/t3" target
+  if [ -L "$launcher" ]; then
+    target="$(readlink -f "$launcher")"
+  else
+    target="$(sed -n "s|^exec '\(.*\)' \"\$@\"\$|\1|p" "$launcher" | head -n1)"
+  fi
+  case "$target" in
+    "$runtime/versions/"*/t3) basename "$(dirname "$target")" ;;
+  esac
 }
 
 # npm global installs under NPM_CONFIG_PREFIX (~/.local), the prefix T3 Code's
@@ -56,13 +65,12 @@ version="$(active_version)"
 if ! installed "$version"; then
   install_t3
   version="$(linked_version)"
+  installed "$version" || { log "Could not find the T3 Code version the installer set up."; exit 1; }
   # The state `t3 service install` would write: the launcher starts from it.
   printf '{\n  "protocol": 3,\n  "activeVersion": "%s"\n}\n' "$version" >"$state.tmp"
   mv "$state.tmp" "$state"
   chmod 600 "$state"
 fi
 
-# Keep `t3` on PATH pointing at what the launcher runs, for `t3 pair` and friends.
-ln -sfn "$runtime/versions/$version/t3" "$HOME/.local/bin/t3"
 log "Starting T3 Code $version under its service launcher."
 exec "$runtime/versions/$version/t3" __service-launcher

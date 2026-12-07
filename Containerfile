@@ -67,6 +67,7 @@ ENV PATH=/home/dev/.local/bin:/home/dev/.local/share/pnpm:/home/dev/.cargo/bin:/
     T3CODE_NO_BROWSER=1 \
     T3CODE_TELEMETRY_ENABLED=false \
     T3CODE_SERVER_BROWSER_SANDBOX=0 \
+    T3CODE_ENVIRONMENT_MACHINE_KIND=server \
     T3CODE_CHANNEL=stable \
     T3_OS_MODE=launcher
 

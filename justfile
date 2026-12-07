@@ -16,7 +16,7 @@ run: build
       -v {{name}}-home:/home/dev:Z,U \
       -v ./.scratch/workspace:/workspace:Z \
       {{image}}
-    @echo "Pairing link: just logs (look for /pair#token=), served at http://127.0.0.1:{{port}}"
+    @echo "Served at http://127.0.0.1:{{port}}; just pair or just connect once it is up (just logs)"
 
 logs:
     podman logs -f {{name}}
@@ -24,8 +24,13 @@ logs:
 shell:
     podman exec -it {{name}} bash -l
 
+# The link names the container's address: open it at http://127.0.0.1:{{port}} instead.
 pair:
     podman exec {{name}} t3 pair
+
+# Account Link; restart with `podman restart {{name}}` once approved.
+connect:
+    podman exec -it {{name}} t3 connect link --headless
 
 stop:
     podman rm -f {{name}}

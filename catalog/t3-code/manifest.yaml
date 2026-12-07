@@ -7,11 +7,14 @@ description: |
   Rust, Go, Node, Python and a headless browser, never touching the Node.
 
   First start installs T3 Code, which then keeps itself updated on the chosen
-  channel. To pair your first device, open this Service's Logs and copy the
-  pairing link, replacing its 10.90.x.x address with this Service's address
-  and keeping everything from /pair on. Then, in T3 Code's terminal, log in to the agents with
-  `claude` (then /login) and `codex login --device-auth`. To reach it through
-  your T3 account, run `t3 connect --headless` there and restart the Service.
+  channel. To reach it with your T3 account, open a Terminal on this Service,
+  run `t3 connect link --headless`, accept the relay client download, approve
+  the code it shows, then restart the Service: it appears in T3 Code wherever
+  you are signed in. To pair a device without an account instead, run
+  `t3 pair` there and open its link with this Service's address in place of
+  its 10.90.x.x one, keeping everything from /pair on. Then log in to the
+  agents in a Terminal or T3 Code's own: `claude` (then /login) and
+  `codex login --device-auth`.
 
   Projects live in the Workspace folder you pick, so you can copy files in and
   out from Files.
@@ -22,6 +25,7 @@ version: "1.0.0"
 project: https://github.com/pingdotgg/t3code
 exposure: remote
 own_login: true
+shell: [/bin/bash, -l]           # Terminals are login shells, so /etc/profile.d sets the shared umask
 web:
   port: 3773
   path: /
