@@ -20,8 +20,8 @@ description: |
   out from Files.
 icon: icon.svg
 category: tools
-image: ghcr.io/onfire7/t3-code-os:1.0.0@sha256:788d49780e6fe099cf746c26275abef7383caff4304ee39c9c85a49b2c20e39b
-version: "1.0.0"
+image: ghcr.io/onfire7/t3-code-os:1.0.1@sha256:501d619f64fe0fa2e337de7ce8c162e12c13c4adcfa2cc7e6403e27764db2f0c
+version: "1.0.1"
 project: https://github.com/pingdotgg/t3code
 exposure: remote
 own_login: true
