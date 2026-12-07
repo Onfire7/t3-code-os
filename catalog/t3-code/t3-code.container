@@ -5,8 +5,18 @@ Network={{ .Network }}
 Environment="T3CODE_CHANNEL={{ .Settings.T3CODE_CHANNEL }}"
 Volume={{ .Volumes.home }}:/home/dev:Z,U
 Volume={{ .Volumes.workspace }}:/workspace:z
+# No U: t3-os-setup hands dev these at start (docs/adr/0003).
+Volume={{ .Volumes.nix }}:/nix:Z
+Volume={{ .Volumes.scratch }}:/scratch:Z
 # /tmp in memory, not in the container's layer on the Node's system drive
 # (docs/adr/0002): at most a quarter of the Node's RAM, the % doubled for
 # systemd. exec, since agents build and run binaries there.
 Tmpfs=/tmp:rw,exec,nosuid,nodev,mode=1777,size=25%%
 ShmSize=1g
+NoNewPrivileges=false
+{{ if .Grants.containers }}AddDevice=/dev/net/tun
+AddDevice=/dev/fuse
+Unmask=/sys/fs/cgroup
+SecurityLabelNested=true
+{{ end }}{{ if .Grants.vms }}AddDevice=/dev/kvm
+{{ end }}

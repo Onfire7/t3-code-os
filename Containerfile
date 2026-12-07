@@ -54,12 +54,47 @@ RUN cd /tmp \
 # so T3 Code can update them in place.
 RUN npm install -g --no-fund --no-audit pnpm && npm cache clean --force
 
-COPY rootfs/ /
+# Rootless Podman for the agents' own containers (docs/adr/0003):
+# newuidmap, pasta for their network, fuse-overlayfs where the kernel's
+# overlay cannot be used, and sudo for the one root step at start. dev's
+# subordinate IDs sit far from the Node's own users, since this container
+# has no user namespace of its own. newuidmap and newgidmap carry file
+# capabilities rather than setuid root: writing a namespace's map takes
+# CAP_SYS_ADMIN over it, which only its owner, dev, has here.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      aardvark-dns catatonit conmon crun fuse-overlayfs fuse3 libcap2-bin netavark \
+      passt podman slirp4netns sudo uidmap \
+ && rm -rf /var/lib/apt/lists/* \
+ && chmod 0755 /usr/bin/newuidmap /usr/bin/newgidmap \
+ && setcap cap_setuid=ep /usr/bin/newuidmap \
+ && setcap cap_setgid=ep /usr/bin/newgidmap \
+ && echo dev:1000000000:65536 >/etc/subuid \
+ && echo dev:1000000000:65536 >/etc/subgid
 
-ENV PATH=/home/dev/.local/bin:/home/dev/.local/share/pnpm:/home/dev/.cargo/bin:/home/dev/go/bin:/opt/cargo/bin:/opt/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+# Nix's release tarball, installed into the /nix volume on first start.
+# Declared here, not above, so the layers before keep their cache.
+ARG NIX_VERSION=2.36.0
+ARG NIX_SHA256=c4d1aed088f62aa729823cffa3269e880de6ce6102fecb8909f2821eedb2f2eb
+RUN install -d /opt/nix \
+ && curl -fsSLo /opt/nix/nix.tar.xz "https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-x86_64-linux.tar.xz" \
+ && echo "${NIX_SHA256}  /opt/nix/nix.tar.xz" | sha256sum -c - \
+ && install -d -o dev -g dev /nix /scratch \
+ && install -d -m 700 -o dev -g dev /run/user/1000
+
+COPY rootfs/ /
+RUN chmod 0440 /etc/sudoers.d/t3-code-os && visudo -c
+
+# Temporary files and caches go to the scratch volume, not the home volume or
+# the container's root. PATH is repeated in /etc/profile.d/t3-code-os.sh.
+ENV PATH=/home/dev/.local/bin:/home/dev/.nix-profile/bin:/home/dev/.local/share/pnpm:/scratch/cargo/bin:/scratch/go/bin:/opt/cargo/bin:/opt/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    TMPDIR=/scratch/tmp \
+    XDG_CACHE_HOME=/scratch/cache \
+    XDG_RUNTIME_DIR=/run/user/1000 \
     RUSTUP_HOME=/home/dev/.rustup \
-    CARGO_HOME=/home/dev/.cargo \
-    GOPATH=/home/dev/go \
+    CARGO_HOME=/scratch/cargo \
+    GOPATH=/scratch/go \
+    NPM_CONFIG_CACHE=/scratch/cache/npm \
+    NPM_CONFIG_STORE_DIR=/scratch/cache/pnpm-store \
     NPM_CONFIG_PREFIX=/home/dev/.local \
     PNPM_HOME=/home/dev/.local/share/pnpm \
     NPM_CONFIG_ALLOW_SCRIPTS=@anthropic-ai/claude-code,@openai/codex \

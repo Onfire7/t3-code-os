@@ -16,6 +16,19 @@ build-essential, Python 3, Node LTS + pnpm, Rust (rustup, clippy, rustfmt),
 Go, and the libraries and fonts for T3's headless browser. It runs as `dev`
 (uid 1000).
 
+Anything else a project needs comes from Nix
+([ADR 0003](docs/adr/0003-project-toolchains-from-nix-with-nested-containers-and-vms.md)):
+`nix develop` in a repository with a `flake.nix`, or `nix shell nixpkgs#qemu_kvm`
+and the like. That includes QEMU and a headless graphical session:
+
+```sh
+nix shell nixpkgs#xvfb-run nixpkgs#dbus -c sh -c \
+  'xvfb-run -a dbus-run-session --config-file="$(dirname "$(readlink -f "$(command -v dbus-daemon)")")/../share/dbus-1/session.conf" -- your-gtk-tests'
+```
+
+Nested Containers run with rootless `podman`, and VMs with `/dev/kvm`, when
+the Service has those features on. The Node's own Podman is out of reach.
+
 T3 Code and the Provider CLIs are **not** in the image. On first start the
 entrypoint installs T3 Code with `install.sh` into `/home/dev/.t3`, and
 Claude Code and Codex with npm into `/home/dev/.local`, then runs T3 under its
@@ -27,8 +40,10 @@ updates the Provider CLIs where they are installed
 
 | Path         | Holds                                                              |
 | ------------ | ------------------------------------------------------------------ |
-| `/home/dev`  | T3 state, Provider Logins, Account Link and its tunnel, and what rustup, Cargo, Go and npm install |
+| `/home/dev`  | T3 state, Provider Logins, Account Link and its tunnel, and what rustup and npm install |
 | `/workspace` | projects; a Space folder on Maître, group-writable                 |
+| `/nix`       | the Nix store: every Project Toolchain |
+| `/scratch`   | `TMPDIR` (emptied each start), caches, Cargo, Go, Podman's storage |
 | `/tmp`       | temporary files, in memory: up to a quarter of the Node's RAM, emptied by a restart |
 
 Nothing is meant to be written anywhere else at run time: that would land in

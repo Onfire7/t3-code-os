@@ -1,6 +1,6 @@
 #!/bin/bash
-# Installs T3 Code and the Provider CLIs into the home volume on first start,
-# then runs T3 Code. Both live where dev can write, so T3 Code updates them.
+# Prepares the volumes, installs Nix, T3 Code and the Provider CLIs on first
+# start, then runs T3 Code. Both live where dev can write, so T3 Code updates them.
 # Every start also links the image's Rust toolchain into the home volume.
 # T3_OS_MODE=launcher (default) runs T3's service launcher, which updates T3
 # in place; T3_OS_MODE=serve re-runs the installer each start, then `t3 serve`.
@@ -54,6 +54,36 @@ install_providers() {
   npm install -g --no-fund --no-audit "${missing[@]}" ||
     log "Provider CLI install failed; it will be retried on the next start."
 }
+
+# The root step (volume owners, a delegated cgroup); see t3-os-setup. Without
+# it, as when the Service is not granted NoNewPrivileges=false, T3 Code still
+# runs, with no Nix and no scratch volume.
+sudo -n /usr/local/libexec/t3-os-setup ||
+  log "Start-up setup failed; Nix and the scratch volume may be unusable."
+
+# Temporary files start empty each time, as a tmpfs would.
+if [ -w /scratch ]; then
+  case "$TMPDIR" in /scratch/?*) rm -rf "$TMPDIR" ;; esac
+  mkdir -p "$TMPDIR" "$XDG_CACHE_HOME"
+else
+  export TMPDIR=/tmp
+fi
+
+# Single-user Nix from the release tarball baked into the image, so the first
+# start needs no download for it; after that, `nix` updates itself.
+install_nix() {
+  [ -x "$HOME/.nix-profile/bin/nix" ] && return 0
+  [ -w /nix ] || { log "/nix is not writable; skipping Nix."; return 0; }
+  log "Installing Nix..."
+  local dir
+  dir="$(mktemp -d)"
+  tar -xJf /opt/nix/nix.tar.xz -C "$dir" --strip-components=1
+  "$dir/install" --no-daemon --no-channel-add --no-modify-profile </dev/null ||
+    log "Nix install failed; it will be retried on the next start."
+  rm -rf "$dir"
+}
+
+install_nix
 
 # rustup keeps its toolchains in the home volume (RUSTUP_HOME). The image's
 # own is linked there as `image` on every start: /opt/rust is the same path in

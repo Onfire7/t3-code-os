@@ -1,0 +1,25 @@
+# Project toolchains from Nix, with nested containers and VMs
+
+Projects bring their own test environment instead of the image carrying every toolchain: Nix (single-user, flakes on) gives each repository its toolchain with `nix develop`, and that includes QEMU and a headless graphical session (Xvfb, a D-Bus session bus), so neither is in the image. The image adds only what Nix cannot: rootless Podman (setuid-free `newuidmap` with file capabilities, a subordinate ID range, pasta), the devices, and the volumes. The Nix store and a scratch volume (`TMPDIR`, caches, Podman's storage) are two large volumes of their own, so they survive updates and never fill the Node's container storage.
+
+## Decisions that would surprise a later reader
+
+- **One root step at start, through sudo.** The Node makes volume folders as root. Podman's `U` option would hand them to dev, but it re-chowns the whole tree on every start: slow over a Nix store, and it would flatten the subordinate-ID ownership of Podman's images. Instead, `t3-os-setup` chowns the two folders, not their contents, and delegates a cgroup; dev may run it, and only it, through sudo. Running the container as root and dropping privileges was rejected because Maître's Terminals run as the container's user.
+- **`NoNewPrivileges=false`** is required for that sudo and for `newuidmap`. `newuidmap` carries `cap_setuid` rather than setuid root: writing a namespace's map needs `CAP_SYS_ADMIN` over it, which only its owner (dev) has in a container that lacks that capability.
+- **Subordinate IDs at 1000000000.** The Node runs this container without a user namespace, so nested containers' users are the Node's own user IDs; this range is far from any the Node hands out.
+- **Nested containers bind this container's `/proc` and share its UTS namespace** (`containers.conf.d`): the kernel refuses a fresh `/proc` in a nested user namespace while ours has masked paths, and Podman's seccomp profile allows `sethostname` only with `CAP_SYS_ADMIN`. Unmasking `/proc` instead would make `/proc/sys` writable by this container's root, which is root on the Node.
+- **`TMPDIR` is on the scratch volume, not `/tmp`.** `/tmp` is a tmpfs capped at a quarter of the Node's RAM (ADR 0002); builds, VM images and Podman's temporary layers outgrow that, so `TMPDIR` points at `/scratch/tmp`, emptied each start. `/tmp` stays for what ignores `TMPDIR`. Cargo and Go keep their homes and caches on scratch too; rustup's toolchains stay in the home volume (ADR 0002).
+- **A delegated cgroup** needs `Unmask=/sys/fs/cgroup`. `t3-os-setup` moves tini to `init`, T3 Code to `agent/server`, and gives dev `agent`; Terminals (`podman exec`, which starts in `init`) move themselves into `agent/terminals` from `/etc/profile.d`.
+
+## Considered Options
+
+- **Toolchains in the image**: what this replaces; every project's versions in one image, and a rebuild for each.
+- **The Node's Podman socket**: rejected outright; it is root on the Node.
+- **`--privileged`**: not needed; each power is a grant of its own, and nested containers and VMs are optional features of the entry.
+
+## Consequences
+
+- Maître must support `AddDevice=/dev/kvm`, `AddDevice=/dev/fuse`, `Unmask=/sys/fs/cgroup` and `SecurityLabelNested=true` (an SELinux rule for the devices in the Node image, and a design for the other two) before the Catalog entry installs.
+- Nested containers see this container's processes in `/proc`, cannot set their own hostname, and `podman run --hostname` fails.
+- `nix develop` needs the binary cache (`cache.nixos.org`) the first time a project's inputs are fetched. A flake's lock file keeps later runs offline; `nix develop nixpkgs#x` rechecks nixpkgs hourly.
+- The Nix store grows until someone runs `nix store gc`.

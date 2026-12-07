@@ -7,6 +7,13 @@ description: |
   Rust, Go, Node, Python and a headless browser, never touching the Node.
   Their temporary files are held in memory, up to a quarter of the Node's RAM.
 
+  Each project brings the rest of its toolchain with Nix: `nix develop` in a
+  repository with a flake.nix, kept in the Nix volume between restarts and
+  updates. With Containers on, the agents run their own containers with
+  rootless Podman, which cannot reach the Node's containers. With Virtual
+  machines on, they boot test VMs with QEMU from Nix at full speed. Temporary
+  files, caches and those containers' images live in the scratch volume.
+
   First start installs T3 Code, which then keeps itself updated on the chosen
   channel. To reach it with your T3 account, open a Terminal on this Service,
   run `t3 connect link --headless`, accept the relay client download, approve
@@ -37,6 +44,41 @@ volumes:
     path: /workspace
     size: large
     shared: true
+  - name: nix
+    path: /nix
+    size: large
+  - name: scratch
+    path: /scratch
+    size: large
+grants:
+  - option: NoNewPrivileges=false
+    why: >-
+      One step at start runs as root through sudo, which may run only that
+      step: it gives the agents' user the Nix and scratch volumes. Rootless
+      Podman's newuidmap also needs it.
+  - option: AddDevice=/dev/net/tun
+    why: Gives the agents' own containers a network, through Podman's pasta.
+    optional: containers
+    without: The agents cannot run containers of their own.
+  - option: AddDevice=/dev/fuse
+    why: Lets Podman store containers with fuse-overlayfs where the kernel's overlay cannot be used.
+    optional: containers
+    without: The agents cannot run containers of their own.
+  - option: Unmask=/sys/fs/cgroup
+    why: >-
+      Lets this Service hand its agents a cgroup of their own, so their
+      containers get resource limits and can run systemd. Limits still stop
+      at this Service's own.
+    optional: containers
+    without: The agents cannot run containers of their own.
+  - option: SecurityLabelNested=true
+    why: Lets SELinux label the agents' containers inside this one, instead of turning SELinux off for them.
+    optional: containers
+    without: The agents cannot run containers of their own.
+  - option: AddDevice=/dev/kvm
+    why: Runs the agents' test virtual machines with the CPU's virtualization, not emulated.
+    optional: vms
+    without: The agents cannot boot virtual machines at a usable speed.
 settings:
   - key: T3CODE_CHANNEL
     label: T3 Code release channel (stable or nightly)

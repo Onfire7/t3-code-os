@@ -1,0 +1,43 @@
+#!/bin/sh
+# The one step at start that needs root (docs/adr/0003). The entrypoint, as
+# dev, runs it through the only sudo rule dev has; it takes no arguments.
+#  - Hands dev the top of the Nix and scratch volumes, which the Node makes
+#    as root. Not recursively, and so not with Podman's U option: that walks
+#    the whole tree on every start, and would undo the ownership of the files
+#    rootless Podman keeps there for its containers' users.
+#  - Delegates a cgroup to dev, when /sys/fs/cgroup is writable, so rootless
+#    Podman can give its containers cgroups of their own.
+set -eu
+
+for dir in /nix /scratch; do
+  [ -d "$dir" ] || continue
+  [ "$(stat -c %u:%g "$dir")" = 1000:1000 ] || chown 1000:1000 "$dir"
+done
+
+cg=/sys/fs/cgroup
+# cgroup v2, writable (Unmask=/sys/fs/cgroup), and not done already.
+[ -f "$cg/cgroup.subtree_control" ] && [ -w "$cg/cgroup.procs" ] || exit 0
+[ -d "$cg/agent" ] && exit 0
+
+# A cgroup that enables controllers for its children may hold no processes
+# itself, so first move everyone out of the namespace's root: pid 1 (tini)
+# into init, the rest (the entrypoint, and so T3 Code) into agent/server.
+mkdir "$cg/init" "$cg/agent" "$cg/agent/server"
+echo 1 >"$cg/init/cgroup.procs"
+for pid in $(cat "$cg/cgroup.procs"); do
+  echo "$pid" >"$cg/agent/server/cgroup.procs" 2>/dev/null || true
+done
+for dir in "$cg" "$cg/agent"; do
+  for controller in $(cat "$cg/cgroup.controllers"); do
+    echo "+$controller" >"$dir/cgroup.subtree_control" 2>/dev/null || true
+  done
+done
+
+# Delegate agent to dev: the directory and the three files that move and
+# nest processes; its own limits stay root's.
+chown 1000:1000 "$cg/agent" "$cg/agent/cgroup.procs" "$cg/agent/cgroup.threads" \
+  "$cg/agent/cgroup.subtree_control"
+chown -R 1000:1000 "$cg/agent/server"
+# podman exec (a Terminal) starts in init; owning the root's cgroup.procs lets
+# a login shell move itself into agent. It moves only dev's own processes.
+chown 1000:1000 "$cg/cgroup.procs"

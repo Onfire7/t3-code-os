@@ -35,3 +35,15 @@ _Avoid_: Pairing, connection
 **Channel**:
 The release train (stable, preview, nightly) the Remote Environment follows when T3 Code updates itself.
 _Avoid_: Version, track
+
+**Project Toolchain**:
+The compilers, tools and test environment a project declares in its own flake.nix and gets with `nix develop`, rather than from the image.
+_Avoid_: Dev image, SDK
+
+**Scratch**:
+The volume for what can be made again: temporary files, caches, and the images and containers of the agents' own Podman. Never the Workspace.
+_Avoid_: Cache volume, tmp
+
+**Nested Container**:
+A container the agents run with the Sandbox's own rootless Podman. It cannot reach the Node's containers or Podman.
+_Avoid_: Sibling container, Docker-in-Docker

@@ -1,0 +1,2 @@
+# dev may run the start-up setup as root, with no arguments, and nothing else.
+dev ALL=(root) NOPASSWD: /usr/local/libexec/t3-os-setup ""
