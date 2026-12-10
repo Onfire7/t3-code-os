@@ -5,6 +5,7 @@ description: |
   Runs T3 Code as a Remote Environment: pair the desktop app, app.t3.codes or
   a browser with it, and Claude Code and Codex work inside this Service with
   Rust, Go, Node, Python and a headless browser, never touching the Node.
+  Their temporary files are held in memory, up to a quarter of the Node's RAM.
 
   First start installs T3 Code, which then keeps itself updated on the chosen
   channel. To reach it with your T3 account, open a Terminal on this Service,

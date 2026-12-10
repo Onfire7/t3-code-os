@@ -5,4 +5,8 @@ Network={{ .Network }}
 Environment="T3CODE_CHANNEL={{ .Settings.T3CODE_CHANNEL }}"
 Volume={{ .Volumes.home }}:/home/dev:Z,U
 Volume={{ .Volumes.workspace }}:/workspace:z
+# /tmp in memory, not in the container's layer on the Node's system drive
+# (docs/adr/0002): at most a quarter of the Node's RAM, the % doubled for
+# systemd. exec, since agents build and run binaries there.
+Tmpfs=/tmp:rw,exec,nosuid,nodev,mode=1777,size=25%%
 ShmSize=1g

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Installs T3 Code and the Provider CLIs into the home volume on first start,
 # then runs T3 Code. Both live where dev can write, so T3 Code updates them.
+# Every start also links the image's Rust toolchain into the home volume.
 # T3_OS_MODE=launcher (default) runs T3's service launcher, which updates T3
 # in place; T3_OS_MODE=serve re-runs the installer each start, then `t3 serve`.
 set -euo pipefail
@@ -54,6 +55,17 @@ install_providers() {
     log "Provider CLI install failed; it will be retried on the next start."
 }
 
+# rustup keeps its toolchains in the home volume (RUSTUP_HOME). The image's
+# own is linked there as `image` on every start: /opt/rust is the same path in
+# every image, so a newer one shows through. It is the default until
+# `rustup default` names another.
+link_rust() {
+  rustup toolchain link image /opt/rust &&
+    { grep -qs '^default_toolchain' "$RUSTUP_HOME/settings.toml" || rustup default image; } ||
+    log "Could not link the image's Rust toolchain into $RUSTUP_HOME."
+}
+
+link_rust
 install_providers
 
 if [ "$T3_OS_MODE" = serve ]; then
