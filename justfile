@@ -7,11 +7,12 @@ port := "3774"
 build:
     podman build -t {{image}} -f Containerfile .
 
-# Run like Maître does: two volumes, published on loopback only.
+# Run like Maître does: two volumes and /tmp in memory, published on loopback only.
 run: build
     podman volume create --ignore {{name}}-home
     mkdir -p .scratch/workspace
     podman run -d --name {{name}} --shm-size 1g \
+      --tmpfs /tmp:rw,exec,nosuid,nodev,mode=1777,size=25% \
       -p 127.0.0.1:{{port}}:3773 \
       -v {{name}}-home:/home/dev:Z,U \
       -v ./.scratch/workspace:/workspace:Z \

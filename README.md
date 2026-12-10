@@ -25,10 +25,21 @@ updates the Provider CLIs where they are installed
 `T3_OS_MODE=serve` to fall back to reinstalling on each start and running
 `t3 serve` instead.
 
-| Path         | Holds                                                     |
-| ------------ | --------------------------------------------------------- |
-| `/home/dev`  | T3 state, Provider Logins, Account Link and its tunnel    |
-| `/workspace` | projects; a Space folder on Maître, group-writable        |
+| Path         | Holds                                                              |
+| ------------ | ------------------------------------------------------------------ |
+| `/home/dev`  | T3 state, Provider Logins, Account Link and its tunnel, and what rustup, Cargo, Go and npm install |
+| `/workspace` | projects; a Space folder on Maître, group-writable                 |
+| `/tmp`       | temporary files, in memory: up to a quarter of the Node's RAM, emptied by a restart |
+
+Nothing is meant to be written anywhere else at run time: that would land in
+the container itself, which is kept with the Node's images and discarded on
+every update
+([ADR 0002](docs/adr/0002-keep-run-time-writes-out-of-the-container.md)).
+
+Rust's toolchain in the image is `image` to rustup, and the default. It takes
+no components or targets: for those, or for a version a project pins, rustup
+downloads a toolchain into the home volume once, as with
+`rustup toolchain install stable --target wasm32-unknown-unknown`.
 
 ## First-time setup
 

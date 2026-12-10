@@ -31,16 +31,17 @@ RUN curl -fsSLo /tmp/go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.g
  && echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - \
  && tar -C /opt -xzf /tmp/go.tgz && rm /tmp/go.tgz
 
-# Rust via rustup. The toolchain dir is dev-owned so `rustup` works in a
-# terminal; additions there last until the container is recreated.
-ENV RUSTUP_HOME=/opt/rustup
+# Rust via rustup. The image's toolchain sits root-owned at /opt/rust, a path
+# with no version in it, and nothing writes to it at run time: the entrypoint
+# links it into RUSTUP_HOME in the home volume as `image`, and what a project
+# pins beyond it is installed there and kept (docs/adr/0002).
 RUN curl -fsSLo /tmp/rustup-init https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init \
  && echo "$(curl -fsSL https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256 | cut -d' ' -f1)  /tmp/rustup-init" | sha256sum -c - \
  && chmod +x /tmp/rustup-init \
- && CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path --profile minimal \
+ && RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path --profile minimal \
       --default-toolchain "${RUST_VERSION}" --component clippy,rustfmt \
- && rm /tmp/rustup-init \
- && chown -R dev:dev /opt/rustup /opt/cargo
+ && mv "/opt/rustup/toolchains/${RUST_VERSION}-x86_64-unknown-linux-gnu" /opt/rust \
+ && rm -rf /opt/rustup /tmp/rustup-init
 
 # Node, from the official tarball, checked against its published sums.
 RUN cd /tmp \
@@ -56,6 +57,7 @@ RUN npm install -g --no-fund --no-audit pnpm && npm cache clean --force
 COPY rootfs/ /
 
 ENV PATH=/home/dev/.local/bin:/home/dev/.local/share/pnpm:/home/dev/.cargo/bin:/home/dev/go/bin:/opt/cargo/bin:/opt/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    RUSTUP_HOME=/home/dev/.rustup \
     CARGO_HOME=/home/dev/.cargo \
     GOPATH=/home/dev/go \
     NPM_CONFIG_PREFIX=/home/dev/.local \
