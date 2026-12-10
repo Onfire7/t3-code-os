@@ -71,10 +71,6 @@ grants:
       at this Service's own.
     optional: containers
     without: The agents cannot run containers of their own.
-  - option: SecurityLabelNested=true
-    why: Lets SELinux label the agents' containers inside this one, instead of turning SELinux off for them.
-    optional: containers
-    without: The agents cannot run containers of their own.
   - option: AddDevice=/dev/kvm
     why: Runs the agents' test virtual machines with the CPU's virtualization, not emulated.
     optional: vms

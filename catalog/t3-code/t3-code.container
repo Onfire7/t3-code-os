@@ -17,6 +17,5 @@ NoNewPrivileges=false
 {{ if .Grants.containers }}AddDevice=/dev/net/tun
 AddDevice=/dev/fuse
 Unmask=/sys/fs/cgroup
-SecurityLabelNested=true
 {{ end }}{{ if .Grants.vms }}AddDevice=/dev/kvm
 {{ end }}

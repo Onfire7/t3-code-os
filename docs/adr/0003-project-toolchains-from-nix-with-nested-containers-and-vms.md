@@ -19,7 +19,7 @@ Projects bring their own test environment instead of the image carrying every to
 
 ## Consequences
 
-- Maître must support `AddDevice=/dev/kvm`, `AddDevice=/dev/fuse`, `Unmask=/sys/fs/cgroup` and `SecurityLabelNested=true` (an SELinux rule for the devices in the Node image, and a design for the other two) before the Catalog entry installs.
+- Maître supports `AddDevice=/dev/kvm`, `AddDevice=/dev/fuse` and `Unmask=/sys/fs/cgroup` (Maître ADR 0013). A container with that `Unmask` runs under the Node's `maitre_nested_container_t`, which is `container_t` plus what the Podman inside needs; the entry never names a label. The Podman inside runs with SELinux off (`selinux=false`), so its containers stay confined by this container's label. `/dev/fuse` is needed on a Node: a mergerfs Pool cannot be the kernel overlay's upper directory, so the Podman inside uses fuse-overlayfs.
 - Nested containers see this container's processes in `/proc`, cannot set their own hostname, and `podman run --hostname` fails.
 - `nix develop` needs the binary cache (`cache.nixos.org`) the first time a project's inputs are fetched. A flake's lock file keeps later runs offline; `nix develop nixpkgs#x` rechecks nixpkgs hourly.
 - The Nix store grows until someone runs `nix store gc`.
