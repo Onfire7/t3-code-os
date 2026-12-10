@@ -62,7 +62,7 @@ RUN npm install -g --no-fund --no-audit pnpm && npm cache clean --force
 # capabilities rather than setuid root: writing a namespace's map takes
 # CAP_SYS_ADMIN over it, which only its owner, dev, has here.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      aardvark-dns catatonit conmon crun fuse-overlayfs fuse3 libcap2-bin netavark \
+      aardvark-dns acl catatonit conmon crun fuse-overlayfs fuse3 libcap2-bin netavark \
       passt podman slirp4netns sudo uidmap \
  && rm -rf /var/lib/apt/lists/* \
  && chmod 0755 /usr/bin/newuidmap /usr/bin/newgidmap \

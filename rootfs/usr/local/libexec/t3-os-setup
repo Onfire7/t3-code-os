@@ -5,6 +5,11 @@
 #    as root. Not recursively, and so not with Podman's U option: that walks
 #    the whole tree on every start, and would undo the ownership of the files
 #    rootless Podman keeps there for its containers' users.
+#  - Takes the Space's sharing off those two volumes. A Node makes a
+#    Service's folders inside a Space with setgid and default ACLs that make
+#    everything group-writable; Nix rejects such store paths ("suspicious
+#    ownership or permission"), and the Podman inside fails to assemble its
+#    containers on them. Done once, while the top still carries them.
 #  - Delegates a cgroup to dev, when /sys/fs/cgroup is writable, so rootless
 #    Podman can give its containers cgroups of their own.
 set -eu
@@ -12,6 +17,13 @@ set -eu
 for dir in /nix /scratch; do
   [ -d "$dir" ] || continue
   [ "$(stat -c %u:%g "$dir")" = 1000:1000 ] || chown 1000:1000 "$dir"
+  if [ -g "$dir" ] || [ -n "$(getfacl -s -p "$dir" 2>/dev/null)" ]; then
+    setfacl -R -b "$dir"
+    find "$dir" -type d -perm -2000 -exec chmod g-s {} +
+    chmod go-w "$dir"
+    # Nothing in Nix's tree may be writable but by its owner.
+    if [ "$dir" = /nix ]; then chmod -R go-w /nix; fi
+  fi
 done
 
 cg=/sys/fs/cgroup
