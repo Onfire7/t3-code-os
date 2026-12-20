@@ -47,9 +47,11 @@ volumes:
   - name: nix
     path: /nix
     size: large
+    scratch: cache
   - name: scratch
     path: /scratch
     size: large
+    scratch: cache
 grants:
   - option: NoNewPrivileges=false
     why: >-

@@ -12,6 +12,8 @@ Projects bring their own test environment instead of the image carrying every to
 - **`TMPDIR` is on the scratch volume, not `/tmp`.** `/tmp` is a tmpfs capped at a quarter of the Node's RAM (ADR 0002); builds, VM images and Podman's temporary layers outgrow that, so `TMPDIR` points at `/scratch/tmp`, emptied each start. `/tmp` stays for what ignores `TMPDIR`. Cargo and Go keep their homes and caches on scratch too; rustup's toolchains stay in the home volume (ADR 0002).
 - **A delegated cgroup** needs `Unmask=/sys/fs/cgroup`. `t3-os-setup` moves tini to `init`, T3 Code to `agent/server`, and gives dev `agent`; Terminals (`podman exec`, which starts in `init`) move themselves into `agent/terminals` from `/etc/profile.d`.
 
+- **Both volumes are `scratch: cache` in the Catalog entry** (Maître's decision 335). Everything in them can be made again, so a Node keeps them in the Fleet's unprotected Scratch Space, across restarts and updates. Not `temporary`: that empties the volume at every start, and `/scratch` also holds caches and the inner Podman's images. Only `/scratch/tmp` is emptied, by the entrypoint.
+
 ## Considered Options
 
 - **Toolchains in the image**: what this replaces; every project's versions in one image, and a rebuild for each.
