@@ -4,6 +4,10 @@
 
 FROM docker.io/library/debian:trixie-slim
 
+# First, so every layer of a build carries it: `just prune` finds this
+# project's images by it in a store shared with other projects.
+LABEL t3-code-os.build=true
+
 ARG NODE_VERSION=26.13.0
 ARG GO_VERSION=1.27.3
 ARG GO_SHA256=65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40
