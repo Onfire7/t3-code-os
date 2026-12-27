@@ -8,20 +8,24 @@ port := "3774"
 label := "t3-code-os.build"
 
 # Build, then remove the image the tag pointed at before and the layers only
-# it used. It stays if a container or another tag still uses it.
+# it used. It stays while a container or another tag still uses it; a later
+# build removes it, and a failed build's layers, once nothing does.
 build:
     #!/usr/bin/env bash
     set -euo pipefail
     old=$(podman image inspect --format '{{{{.Id}}' {{image}} 2>/dev/null || true)
     podman build -t {{image}} -f Containerfile .
     new=$(podman image inspect --format '{{{{.Id}}' {{image}})
-    if [ -z "$old" ] || [ "$old" = "$new" ]; then exit 0; fi
-    if [ "$(podman image inspect --format '{{{{len .RepoTags}}' "$old" 2>/dev/null)" != 0 ]; then exit 0; fi
-    if [ -n "$(podman ps -aq --filter ancestor="$old")" ]; then
-      echo "Kept the previous image ${old:0:12}: a container still uses it (just prune removes it later)"
-    elif ! podman rmi "$old" >/dev/null; then
-      echo "warning: could not remove the previous image ${old:0:12}; try just prune" >&2
+    if [ -n "$old" ] && [ "$old" != "$new" ] \
+      && [ "$(podman image inspect --format '{{{{len .RepoTags}}' "$old" 2>/dev/null)" = 0 ]; then
+      if [ -n "$(podman ps -aq --filter ancestor="$old")" ]; then
+        echo "Kept the previous image ${old:0:12}: a container still uses it (a later build or just prune removes it)"
+      elif ! podman rmi "$old" >/dev/null; then
+        echo "warning: could not remove the previous image ${old:0:12}; try just prune" >&2
+      fi
     fi
+    podman image prune -f --filter label={{label}} >/dev/null \
+      || echo "warning: could not remove this project's untagged images; try just prune" >&2
 
 # Remove this project's leftovers and nothing else's: its untagged images, and
 # any localhost tag built from this Containerfile other than {{image}}.
