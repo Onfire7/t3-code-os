@@ -4,8 +4,43 @@ image := "localhost/t3-code-os:dev"
 name := "t3-code-os-dev"
 port := "3774"
 
+# Set by the Containerfile on every layer; marks an image as this project's.
+label := "t3-code-os.build"
+
+# Build, then remove the image the tag pointed at before and the layers only
+# it used. It stays while a container or another tag still uses it; a later
+# build removes it, and a failed build's layers, once nothing does.
 build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    old=$(podman image inspect --format '{{{{.Id}}' {{image}} 2>/dev/null || true)
     podman build -t {{image}} -f Containerfile .
+    new=$(podman image inspect --format '{{{{.Id}}' {{image}})
+    if [ -n "$old" ] && [ "$old" != "$new" ] \
+      && [ "$(podman image inspect --format '{{{{len .RepoTags}}' "$old" 2>/dev/null)" = 0 ]; then
+      if [ -n "$(podman ps -aq --filter ancestor="$old")" ]; then
+        echo "Kept the previous image ${old:0:12}: a container still uses it (a later build or just prune removes it)"
+      elif ! podman rmi "$old" >/dev/null; then
+        echo "warning: could not remove the previous image ${old:0:12}; try just prune" >&2
+      fi
+    fi
+    podman image prune -f --filter label={{label}} >/dev/null \
+      || echo "warning: could not remove this project's untagged images; try just prune" >&2
+
+# Remove this project's leftovers and nothing else's: its untagged images, and
+# any localhost tag built from this Containerfile other than {{image}}.
+# Images a container uses stay.
+prune:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    podman image prune -f --filter label={{label}} \
+      || echo "warning: could not prune untagged images" >&2
+    podman images --filter label={{label}} --format '{{{{.Repository}}:{{{{.Tag}}' \
+      | grep '^localhost/' | grep -v ':<none>$' | grep -vxF '{{image}}' \
+      | while read -r ref; do
+          podman rmi "$ref" || echo "warning: could not remove $ref" >&2
+        done
+    exit 0
 
 # Host folders stand in for the Node's root-made volume folders, and rootless
 # Podman here has only 65536 IDs, so dev's subordinate range is narrowed.
